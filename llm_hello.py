@@ -76,7 +76,7 @@ def main():
         "--temperature",
         type=float,
         default=0.0,
-        choices=[0.0, 1.0],
+        choices=[0.0, 1.0,2.0],
         help="Temperature controls response variation."
     )
 

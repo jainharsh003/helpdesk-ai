@@ -1,5 +1,24 @@
+# Helpdesk AI – Gemini-Powered IT Support Assistant
 
+## Project Description
 
+Helpdesk AI is a Python-based application that uses Google's Gemini Large Language Model (LLM) to answer IT helpdesk-related queries.
+
+The application sends user questions to Gemini along with a predefined system prompt that instructs the model to behave as a helpful IT helpdesk assistant. It generates clear and concise responses to technical questions.
+
+This project demonstrates fundamental LLM concepts, including system prompts, tokens, context windows, temperature settings, API integration, environment variable management, and error handling with retry mechanisms.
+
+## Key Features
+
+- Integration with Google's Gemini API.
+- System prompt-based AI assistant behaviour.
+- User-defined questions through command-line arguments.
+- Configurable temperature (0 and 1) to experiment with response variation.
+- Secure API key management using environment variables.
+- Retry mechanism for temporary API failures.
+- Basic exception handling.
+
+---
 ## Project Structure
 
 ```text
