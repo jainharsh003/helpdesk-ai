@@ -1,2 +1,6 @@
 python-dotenv
 google-genai
+fastapi
+uvicorn
+pytest
+httpx
