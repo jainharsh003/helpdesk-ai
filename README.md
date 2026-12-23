@@ -126,3 +126,61 @@ It also configures retries for selected temporary HTTP errors, such as:
 ## Author
 
 Developed as part of the Helpdesk AI learning project.
+
+
+
+## Day 2: REST API with FastAPI
+
+Implemented a REST API for managing helpdesk support tickets using FastAPI. Tickets are temporarily stored in an in-memory Python list.
+
+### API Endpoints
+
+| Method | Endpoint | Description | Status Code |
+|---|---|---|---|
+| POST | `/tickets` | Create a ticket | 201 |
+| GET | `/tickets` | Retrieve all tickets | 200 |
+| GET | `/tickets/{ticket_id}` | Retrieve a ticket by ID | 200 / 404 |
+| DELETE | `/tickets/{ticket_id}` | Delete a ticket | 204 / 404 |
+
+### Ticket Fields
+
+- `id`: Unique ticket identifier.
+- `title`: Ticket title.
+- `description`: Description of the issue.
+- `status`: Ticket status (`open`, `in_progress`, or `closed`).
+- `created_at`: Ticket creation timestamp.
+
+Pydantic models validate incoming ticket data. Invalid inputs return HTTP 422.
+
+### Start the API
+
+Activate the virtual environment and install dependencies:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Start the development server:
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
+
+### API Documentation
+
+Interactive Swagger documentation is available at:
+
+`http://127.0.0.1:8000/docs`
+
+### Run Tests
+
+```powershell
+python -m pytest -v
+```
+
+Tests cover ticket creation, listing, retrieval, missing tickets, deletion and invalid input.
+
+### Current Storage
+
+Tickets are stored in memory using a Python list. Data is lost when the application restarts. Database persistence will be introduced in a later development stage.

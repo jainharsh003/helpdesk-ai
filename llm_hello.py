@@ -18,7 +18,7 @@ if not GEMINI_API_KEY:
     )
 
 
-# Initialize Gemini client
+# Initialize Gemini client - SDK 
 gemini_client = genai.Client(
     api_key=GEMINI_API_KEY,
     http_options=types.HttpOptions(
@@ -97,3 +97,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
