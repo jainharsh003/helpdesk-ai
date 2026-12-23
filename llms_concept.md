@@ -37,3 +37,157 @@ Hello! I'm doing well, thank you for asking. How can I assist you with any IT or
 
 Gemini Response:
 Hello! I'm doing well, thank you. How can I assist you with your IT questions or technical issues today?
+
+
+
+## Key Concepts
+
+### 1. Path Parameters vs Query Parameters
+
+Path parameters and query parameters are used to pass information through API URLs, but they serve different purposes.
+
+**Path Parameters**
+
+Path parameters are part of the URL path and are generally used to identify a specific resource.
+
+Example:
+
+```http
+GET /tickets/5
+```
+
+FastAPI implementation:
+
+```python
+@app.get("/tickets/{ticket_id}")
+def get_ticket(ticket_id: int):
+    return {"ticket_id": ticket_id}
+```
+
+Here:
+- `ticket_id` is a path parameter.
+- The value `5` identifies the specific ticket.
+- Path parameters are defined using `{}` in the route.
+
+**Query Parameters**
+
+Query parameters are added after `?` in the URL and are generally used to filter, sort, or customize the requested data.
+
+Example:
+
+```http
+GET /tickets?status=open
+```
+
+FastAPI implementation:
+
+```python
+@app.get("/tickets")
+def get_tickets(status: str | None = None):
+    if status:
+        return [
+            ticket for ticket in tickets
+            if ticket.status == status
+        ]
+
+    return tickets
+```
+
+Here:
+- `status` is a query parameter.
+- `?` separates the URL path from query parameters.
+- `status=open` filters tickets based on their status.
+- The parameter is optional because its default value is `None`.
+
+**Comparison**
+
+| Feature | Path Parameter | Query Parameter |
+|---|---|---|
+| Purpose | Identify a resource | Filter or customize results |
+| URL example | `/tickets/5` | `/tickets?status=open` |
+| Syntax | `{ticket_id}` | `?status=open` |
+| Common use | Get a specific ticket | Filter tickets by status |
+
+**In this project:**
+- `/tickets/{ticket_id}` uses a path parameter to retrieve or delete a specific ticket.
+- `/tickets?status=open` could use a query parameter to filter tickets by status. This is an example of an optional extension to the current API.
+
+### 2. How Pydantic Validates Input
+
+Pydantic is a Python library used for data validation and data parsing. FastAPI integrates Pydantic to validate incoming request data automatically.
+
+In this project, Pydantic's `BaseModel` is used to define the structure of incoming ticket data.
+
+**TicketCreate Model**
+
+```python
+from typing import Literal
+from pydantic import BaseModel
+
+TicketStatus = Literal["open", "in_progress", "closed"]
+
+class TicketCreate(BaseModel):
+    title: str
+    description: str
+    status: TicketStatus = "open"
+```
+
+**How validation works:**
+
+1. A client sends JSON data to the `POST /tickets` endpoint.
+2. FastAPI reads the request body.
+3. Pydantic validates the incoming data against the `TicketCreate` model.
+4. It checks required fields, data types, and allowed status values.
+5. If the data is valid, FastAPI passes a validated `TicketCreate` object to the endpoint function.
+6. If validation fails, FastAPI automatically returns HTTP `422 Unprocessable Content` with validation error details.
+
+**Example of valid input:**
+
+```json
+{
+    "title": "Login issue",
+    "description": "Unable to log in",
+    "status": "open"
+}
+```
+
+This request passes validation because all required fields are present and the status is allowed.
+
+**Example with missing status:**
+
+```json
+{
+    "title": "Login issue",
+    "description": "Unable to log in"
+}
+```
+
+This is also valid because the status has a default value of `"open"`.
+
+**Example of invalid input:**
+
+```json
+{
+    "title": "Login issue",
+    "description": "Unable to log in",
+    "status": "pending"
+}
+```
+
+This request fails validation because `"pending"` is not one of the allowed values.
+
+FastAPI returns:
+
+```http
+422 Unprocessable Content
+```
+
+**Benefits of Pydantic validation:**
+
+- Prevents invalid data from entering the application.
+- Ensures incoming data follows the expected structure.
+- Checks data types and allowed values.
+- Reduces the need for manual validation code.
+- Provides detailed validation errors automatically.
+
+**In this project:** `TicketCreate` validates incoming ticket data, while `Ticket` defines the complete ticket structure, including the server-generated ID and creation timestamp.
