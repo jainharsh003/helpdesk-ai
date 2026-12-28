@@ -6,7 +6,7 @@ Helpdesk AI is a Python-based project that demonstrates the development of an AI
 
 The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-The project covers fundamental concepts including LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, and automated testing.
+The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, and automated testing.
 
 ## Tech Stack
 
@@ -27,16 +27,17 @@ helpdesk-ai/
 │
 ├── app/
 │   ├── __init__.py
-│   ├── database.py       # Database connection and session management
-│   ├── models.py         # SQLAlchemy database models
-│   └── main.py           # FastAPI application and ticket endpoints
+│   ├── database.py
+│   ├── models.py
+│   └── main.py
 │
 ├── tests/
-│   └── test_tickets.py   # Automated API tests
+│   ├── __init__.py
+│   └── test_tickets.py
 │
 ├── .env                  # Environment variables (not committed)
 ├── .gitignore
-├── llm_hello.py          # Gemini-powered helpdesk assistant
+├── llm_hello.py
 ├── requirements.txt
 └── README.md
 ```
@@ -46,35 +47,60 @@ helpdesk-ai/
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/jainharsh003/helpdesk-ai.git
 cd helpdesk-ai
 ```
 
 ### 2. Create a virtual environment
 
+**Windows (PowerShell):**
+
 ```powershell
 python -m venv .venv
 ```
 
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+```
+
 ### 3. Activate the virtual environment
 
-For Windows PowerShell:
+**Windows (PowerShell):**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
+**macOS / Linux:**
+
+```bash
+source .venv/bin/activate
+```
+
 ### 4. Install dependencies
 
-```powershell
+```bash
 python -m pip install -r requirements.txt
 ```
 
+## PostgreSQL Database Setup
+
+1. Install PostgreSQL if it is not already installed.
+2. Start the PostgreSQL service.
+3. Create two databases:
+   - `helpdesk_db` – application database.
+   - `helpdesk_test` – automated testing database.
+4. Configure the database connection strings in your `.env` file.
+
+The databases must exist before running the application. The application automatically creates the required `tickets` table when FastAPI starts.
+
 ## Environment Configuration
 
-Create a `.env` file in the root directory.
+Create a `.env` file in the project root directory.
 
-Add the required environment variables:
+Add the following variables:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
@@ -84,7 +110,7 @@ DATABASE_URL=postgresql://postgres:your_password@localhost:5432/helpdesk_db
 TEST_DATABASE_URL=postgresql://postgres:your_password@localhost:5432/helpdesk_test
 ```
 
-Replace the placeholder values with your local credentials.
+Replace the placeholder values with your own Gemini API key and PostgreSQL credentials.
 
 ### Environment Variables
 
@@ -112,7 +138,7 @@ Implemented a command-line application using Google's Gemini API.
 
 ### Run the application
 
-```powershell
+```bash
 python llm_hello.py "How can I reset my company password?" --temperature 0
 ```
 
@@ -152,7 +178,7 @@ Replaced the in-memory ticket storage with PostgreSQL to ensure tickets remain a
 - PostgreSQL database integration.
 - SQLAlchemy ORM for database operations.
 - Database connection and session management.
-- Automatic creation of the `tickets` table.
+- Automatic creation of the `tickets` table during application startup.
 - Persistent ticket storage.
 - Ticket status updates.
 - Ticket filtering by status.
@@ -217,7 +243,7 @@ GET /tickets?status=open
 
 Start the FastAPI development server:
 
-```powershell
+```bash
 python -m uvicorn app.main:app --reload
 ```
 
@@ -227,35 +253,28 @@ The API will be available at:
 
 ### API Documentation
 
-Interactive Swagger documentation:
-
-`http://127.0.0.1:8000/docs`
-
-Alternative ReDoc documentation:
-
-`http://127.0.0.1:8000/redoc`
-
-## Database Setup
-
-1. Install and start PostgreSQL.
-2. Create the application database named `helpdesk_db`.
-3. Create a separate testing database named `helpdesk_test`.
-4. Configure `DATABASE_URL` and `TEST_DATABASE_URL` in `.env`.
-5. Run the application.
-
-The application creates the required database table through SQLAlchemy's `Base.metadata.create_all()` initialization.
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
 
 ## Running Automated Tests
 
+Ensure PostgreSQL is running and the `helpdesk_test` database exists.
+
 Run the test suite:
 
-```powershell
+```bash
+pytest -v
+```
+
+Alternatively:
+
+```bash
 python -m pytest -v
 ```
 
 Tests use the separate `helpdesk_test` database to avoid modifying application data.
 
-The test suite covers:
+### Test Coverage
 
 - Ticket creation.
 - Retrieving all tickets.

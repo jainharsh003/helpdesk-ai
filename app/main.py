@@ -6,16 +6,24 @@ from fastapi import FastAPI, HTTPException, status, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from contextlib import asynccontextmanager
+
+from app.database import get_db, Base, engine
 from app.models import Ticket as TicketModel
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
 
-# Create FastAPI application
 app = FastAPI(
     title="Helpdesk AI API",
     description="REST API for managing helpdesk support tickets.",
-    version="2.0.0"
+    version="2.0.0",
+    lifespan=lifespan
 )
+
+
 
 
 # Allowed ticket statuses
