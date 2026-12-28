@@ -1,97 +1,155 @@
-from datetime import datetime, timezone
+
+from datetime import datetime
 from typing import Literal
-from fastapi import FastAPI, HTTPException,status
-from pydantic import BaseModel
 
-#Create FastApi Application
-app=FastAPI(
+from fastapi import FastAPI, HTTPException, status, Depends
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Ticket as TicketModel
+
+
+# Create FastAPI application
+app = FastAPI(
     title="Helpdesk AI API",
-    description="Rest API for managing helpdesk support tickets.",
-    version="1.0.0"
-
+    description="REST API for managing helpdesk support tickets.",
+    version="2.0.0"
 )
-#Allowed ticket Statuses
-TicketStatus=Literal["open","in_progress","closed"]
 
-#Model for incoming ticket data
+
+# Allowed ticket statuses
+TicketStatus = Literal["open", "in_progress", "closed"]
+
+
+# Model for incoming ticket data
 class TicketCreate(BaseModel):
-    title:str
-    description:str
-    status:TicketStatus="open"
+    title: str
+    description: str
+    status: TicketStatus = "open"
 
 
-# Complete ticket model
-class Ticket(BaseModel):
+# Model for updating ticket status
+class TicketStatusUpdate(BaseModel):
+    status: TicketStatus
+
+
+# Response model for tickets
+class TicketResponse(BaseModel):
     id: int
     title: str
     description: str
     status: TicketStatus
     created_at: datetime
 
-
-#Temporary in-memory ticket storage
-tickets:list[Ticket]=[]
+    model_config = ConfigDict(from_attributes=True)
 
 
-#Post:Create a Ticket Now
+# POST: Create a ticket
 @app.post(
     "/tickets",
-    response_model=Ticket,
+    response_model=TicketResponse,
     status_code=status.HTTP_201_CREATED
 )
-def create_ticket(ticket_data: TicketCreate):
-
-    new_id = max(
-        (ticket.id for ticket in tickets),
-        default=0
-    ) + 1
-
-    new_ticket = Ticket(
-        id=new_id,
+def create_ticket(
+    ticket_data: TicketCreate,
+    db: Session = Depends(get_db)
+):
+    new_ticket = TicketModel(
         title=ticket_data.title,
         description=ticket_data.description,
-        status=ticket_data.status,
-        created_at=datetime.now(timezone.utc)
+        status=ticket_data.status
     )
 
-    tickets.append(new_ticket)
+    db.add(new_ticket)
+    db.commit()
+    db.refresh(new_ticket)
 
     return new_ticket
 
 
-# GET: List all tickets
-@app.get("/tickets", response_model=list[Ticket])
-def get_all_tickets():
+# GET: List all tickets, optionally filtered by status
+
+@app.get("/tickets", response_model=list[TicketResponse])
+def get_all_tickets(
+    status: TicketStatus | None = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(TicketModel)
+
+    if status is not None:
+        query = query.filter(TicketModel.status == status)
+
+    tickets = query.all()
+
     return tickets
 
 
 
 # GET: Get a ticket by ID
-@app.get("/tickets/{ticket_id}", response_model=Ticket)
-def get_ticket(ticket_id: int):
+@app.get("/tickets/{ticket_id}", response_model=TicketResponse)
+def get_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db)
+):
+    ticket = db.query(TicketModel).filter(
+        TicketModel.id == ticket_id
+    ).first()
 
-    for ticket in tickets:
-        if ticket.id == ticket_id:
-            return ticket
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found"
+        )
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Ticket not found"
-    )
+    return ticket
+
+
+# PUT: Update ticket status
+@app.put("/tickets/{ticket_id}", response_model=TicketResponse)
+def update_ticket(
+    ticket_id: int,
+    ticket_data: TicketStatusUpdate,
+    db: Session = Depends(get_db)
+):
+    ticket = db.query(TicketModel).filter(
+        TicketModel.id == ticket_id
+    ).first()
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found"
+        )
+
+    ticket.status = ticket_data.status
+
+    db.commit()
+    db.refresh(ticket)
+
+    return ticket
+
 
 # DELETE: Delete a ticket by ID
-@app.delete("/tickets/{ticket_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_ticket(ticket_id: int):
+@app.delete(
+    "/tickets/{ticket_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db)
+):
+    ticket = db.query(TicketModel).filter(
+        TicketModel.id == ticket_id
+    ).first()
 
-    for index, ticket in enumerate(tickets):
-        if ticket.id == ticket_id:
-            tickets.pop(index)
-            return
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found"
+        )
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Ticket not found"
-    )
-    
+    db.delete(ticket)
+    db.commit()
 
-
+    return None
