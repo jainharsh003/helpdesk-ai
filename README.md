@@ -2,34 +2,43 @@
 
 ## Project Description
 
-Helpdesk AI is a Python-based application that uses Google's Gemini Large Language Model (LLM) to answer IT helpdesk-related queries.
+Helpdesk AI is a Python-based project that demonstrates the development of an AI-powered IT support assistant and a REST API for managing helpdesk support tickets.
 
-The application sends user questions to Gemini along with a predefined system prompt that instructs the model to behave as a helpful IT helpdesk assistant. It generates clear and concise responses to technical questions.
+The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-This project demonstrates fundamental LLM concepts, including system prompts, tokens, context windows, temperature settings, API integration, environment variable management, and error handling with retry mechanisms.
+The project covers fundamental concepts including LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, and automated testing.
 
-## Key Features
+## Tech Stack
 
-- Integration with Google's Gemini API.
-- System prompt-based AI assistant behaviour.
-- User-defined questions through command-line arguments.
-- Configurable temperature (0 and 1) to experiment with response variation.
-- Secure API key management using environment variables.
-- Retry mechanism for temporary API failures.
-- Basic exception handling.
+- **Language:** Python
+- **LLM:** Google Gemini
+- **API Framework:** FastAPI
+- **Database:** PostgreSQL
+- **ORM:** SQLAlchemy
+- **Data Validation:** Pydantic
+- **Environment Management:** python-dotenv
+- **Testing:** Pytest, HTTPX
+- **Database Driver:** psycopg2-binary
 
----
 ## Project Structure
 
 ```text
 helpdesk-ai/
 │
-├── .venv/              # Python virtual environment (not committed)
-├── .env                # Environment variables (not committed)
-├── .gitignore          # Files excluded from Git
-├── llm_hello.py        # Main application
-├── requirements.txt    # Python dependencies
-└── README.md           # Project documentation
+├── app/
+│   ├── __init__.py
+│   ├── database.py       # Database connection and session management
+│   ├── models.py         # SQLAlchemy database models
+│   └── main.py           # FastAPI application and ticket endpoints
+│
+├── tests/
+│   └── test_tickets.py   # Automated API tests
+│
+├── .env                  # Environment variables (not committed)
+├── .gitignore
+├── llm_hello.py          # Gemini-powered helpdesk assistant
+├── requirements.txt
+└── README.md
 ```
 
 ## Installation and Setup
@@ -43,7 +52,7 @@ cd helpdesk-ai
 
 ### 2. Create a virtual environment
 
-```bash
+```powershell
 python -m venv .venv
 ```
 
@@ -57,81 +66,63 @@ For Windows PowerShell:
 
 ### 4. Install dependencies
 
-```bash
+```powershell
 python -m pip install -r requirements.txt
 ```
 
-### 5. Configure the Gemini API key
+## Environment Configuration
 
-Create a `.env` file in the root directory of the project.
+Create a `.env` file in the root directory.
 
-Add the following variable:
+Add the required environment variables:
 
 ```env
-GEMINI_API_KEY=your_actual_gemini_api_key
+GEMINI_API_KEY=your_gemini_api_key
+
+DATABASE_URL=postgresql://postgres:your_password@localhost:5432/helpdesk_db
+
+TEST_DATABASE_URL=postgresql://postgres:your_password@localhost:5432/helpdesk_test
 ```
 
-Get your API key from [Google AI Studio](https://aistudio.google.com/apikey).
+Replace the placeholder values with your local credentials.
 
-**Important:** Never share your API key or commit your `.env` file to GitHub.
+### Environment Variables
 
-## How to Run the Application
+| Variable | Description |
+|---|---|
+| `GEMINI_API_KEY` | API key used to authenticate with Gemini |
+| `DATABASE_URL` | PostgreSQL connection string for the application |
+| `TEST_DATABASE_URL` | Separate PostgreSQL database used for automated tests |
 
-The application accepts a question and an optional temperature parameter.
+**Important:** Never commit your `.env` file or expose database credentials and API keys.
 
-### Run with temperature 0
+## Day 1: Gemini-Powered Helpdesk Assistant
 
-```bash
+Implemented a command-line application using Google's Gemini API.
+
+### Features
+
+- Integration with Google's Gemini API.
+- System prompt-based AI assistant behaviour.
+- User-defined questions through command-line arguments.
+- Configurable temperature parameter.
+- API key management using environment variables.
+- Retry mechanism for temporary API failures.
+- Basic exception handling.
+
+### Run the application
+
+```powershell
 python llm_hello.py "How can I reset my company password?" --temperature 0
-```
-
-### Run with temperature 1
-
-```bash
-python llm_hello.py "How can I reset my company password?" --temperature 1
-```
-
-### Run without specifying temperature
-
-```bash
-python llm_hello.py "How can I reset my company password?"
 ```
 
 The default temperature is `0.0`.
 
-## Configuration
-
-| Parameter | Description |
-|---|---|
-| `GEMINI_API_KEY` | API key used to authenticate with Gemini |
-| `temperature` | Controls variation in generated responses |
-| `system_instruction` | Defines the role and behaviour of the AI assistant |
-| `model` | Specifies the Gemini model used for generation |
-
-The model identifier is configured in `llm_hello.py` and must be supported by the Gemini API.
-
-## Error Handling
-
-The application includes basic error handling for API requests.
-
-It also configures retries for selected temporary HTTP errors, such as:
-
-- 429 – Too Many Requests
-- 500 – Internal Server Error
-- 502 – Bad Gateway
-- 503 – Service Unavailable
-- 504 – Gateway Timeout
-
-
-## Author
-
-Developed as part of the Helpdesk AI learning project.
-
-
-
 ## Day 2: REST API with FastAPI
 
-Implemented a REST API for managing helpdesk support tickets using FastAPI. Tickets are temporarily stored in an in-memory Python list.
+Implemented a REST API for managing helpdesk support tickets using FastAPI.
+
+Initially, tickets were stored in an in-memory Python list.
 
 ### API Endpoints
 
@@ -150,37 +141,150 @@ Implemented a REST API for managing helpdesk support tickets using FastAPI. Tick
 - `status`: Ticket status (`open`, `in_progress`, or `closed`).
 - `created_at`: Ticket creation timestamp.
 
-Pydantic models validate incoming ticket data. Invalid inputs return HTTP 422.
+Pydantic models validate incoming request data. Invalid inputs return HTTP 422.
 
-### Start the API
+## Day 4: PostgreSQL Database Integration
 
-Activate the virtual environment and install dependencies:
+Replaced the in-memory ticket storage with PostgreSQL to ensure tickets remain available after application restarts.
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+### Features
+
+- PostgreSQL database integration.
+- SQLAlchemy ORM for database operations.
+- Database connection and session management.
+- Automatic creation of the `tickets` table.
+- Persistent ticket storage.
+- Ticket status updates.
+- Ticket filtering by status.
+- Separate PostgreSQL database for automated tests.
+
+### Database Model
+
+The `tickets` table contains the following columns:
+
+| Column | Data Type | Description |
+|---|---|---|
+| `id` | Integer | Primary key and unique ticket ID |
+| `title` | VARCHAR(255) | Ticket title |
+| `description` | TEXT | Ticket description |
+| `status` | VARCHAR(50) | Current ticket status |
+| `created_at` | TIMESTAMP | Ticket creation timestamp |
+
+### Updated API Endpoints
+
+| Method | Endpoint | Description | Status Code |
+|---|---|---|---|
+| POST | `/tickets` | Create a ticket | 201 |
+| GET | `/tickets` | Retrieve all tickets | 200 |
+| GET | `/tickets?status=open` | Filter tickets by status | 200 |
+| GET | `/tickets/{ticket_id}` | Retrieve a ticket by ID | 200 / 404 |
+| PUT | `/tickets/{ticket_id}` | Update ticket status | 200 / 404 / 422 |
+| DELETE | `/tickets/{ticket_id}` | Delete a ticket | 204 / 404 |
+
+### Supported Ticket Statuses
+
+- `open`
+- `in_progress`
+- `closed`
+
+### Example API Requests
+
+**Create a ticket**
+
+```json
+{
+    "title": "Login Issue",
+    "description": "Unable to log in to the company portal",
+    "status": "open"
+}
 ```
 
-Start the development server:
+**Update ticket status**
+
+```json
+{
+    "status": "in_progress"
+}
+```
+
+**Filter tickets**
+
+```http
+GET /tickets?status=open
+```
+
+## Running the Application
+
+Start the FastAPI development server:
 
 ```powershell
 python -m uvicorn app.main:app --reload
 ```
 
+The API will be available at:
+
+`http://127.0.0.1:8000`
+
 ### API Documentation
 
-Interactive Swagger documentation is available at:
+Interactive Swagger documentation:
 
 `http://127.0.0.1:8000/docs`
 
-### Run Tests
+Alternative ReDoc documentation:
+
+`http://127.0.0.1:8000/redoc`
+
+## Database Setup
+
+1. Install and start PostgreSQL.
+2. Create the application database named `helpdesk_db`.
+3. Create a separate testing database named `helpdesk_test`.
+4. Configure `DATABASE_URL` and `TEST_DATABASE_URL` in `.env`.
+5. Run the application.
+
+The application creates the required database table through SQLAlchemy's `Base.metadata.create_all()` initialization.
+
+## Running Automated Tests
+
+Run the test suite:
 
 ```powershell
 python -m pytest -v
 ```
 
-Tests cover ticket creation, listing, retrieval, missing tickets, deletion and invalid input.
+Tests use the separate `helpdesk_test` database to avoid modifying application data.
 
-### Current Storage
+The test suite covers:
 
-Tickets are stored in memory using a Python list. Data is lost when the application restarts. Database persistence will be introduced in a later development stage.
+- Ticket creation.
+- Retrieving all tickets.
+- Retrieving a ticket by ID.
+- Handling non-existent tickets.
+- Ticket deletion.
+- Invalid ticket status validation.
+- Updating ticket status.
+- Handling updates for non-existent tickets.
+- Filtering tickets by status.
+
+## Error Handling
+
+The API uses appropriate HTTP status codes:
+
+| Status Code | Meaning |
+|---|---|
+| 200 | Successful request |
+| 201 | Resource created |
+| 204 | Resource deleted |
+| 404 | Ticket not found |
+| 422 | Request validation error |
+
+## Development Workflow
+
+Development tasks are organized using separate Git branches.
+
+Each day's implementation is developed independently and can be merged into the `main` branch after testing and verification.
+
+## Author
+
+Developed as part of the Helpdesk AI learning project.
