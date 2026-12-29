@@ -1,20 +1,22 @@
 
 from datetime import datetime
 from typing import Literal
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from contextlib import asynccontextmanager
-
 from app.database import get_db, Base, engine
 from app.models import Ticket as TicketModel
+from app.classifier import classify_ticket, ClassificationError
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     yield
+
 
 app = FastAPI(
     title="Helpdesk AI API",
@@ -22,8 +24,6 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan
 )
-
-
 
 
 # Allowed ticket statuses
@@ -77,7 +77,6 @@ def create_ticket(
 
 
 # GET: List all tickets, optionally filtered by status
-
 @app.get("/tickets", response_model=list[TicketResponse])
 def get_all_tickets(
     status: TicketStatus | None = None,
@@ -91,7 +90,6 @@ def get_all_tickets(
     tickets = query.all()
 
     return tickets
-
 
 
 # GET: Get a ticket by ID
@@ -161,3 +159,36 @@ def delete_ticket(
     db.commit()
 
     return None
+
+
+# POST: Classify an existing ticket using Gemini + LangChain
+@app.post("/tickets/{ticket_id}/classify")
+def classify_existing_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db)
+):
+    # Retrieve ticket from PostgreSQL
+    ticket = db.query(TicketModel).filter(
+        TicketModel.id == ticket_id
+    ).first()
+
+    # Handle missing ticket
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ticket not found"
+        )
+
+    try:
+        result = classify_ticket(
+            title=ticket.title,
+            description=ticket.description
+        )
+
+        return result.model_dump()
+
+    except ClassificationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error)
+        )
