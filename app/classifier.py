@@ -19,7 +19,7 @@ PROMPT_PATH = PROJECT_ROOT / "prompts" / "classify.txt"
 
 # Define the exact structure expected from Gemini
 class TicketClassification(BaseModel):
-    category: Literal["IT", "HR", "Finance"]
+    category: Literal["IT", "HR", "Finance","other"]
     priority: Literal["Low", "Medium", "High"]
     summary: str = Field(min_length=1)
 
