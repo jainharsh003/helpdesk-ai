@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db, Base, engine
 from app.models import Ticket as TicketModel
-from app.classifier import classify_ticket, ClassificationError
+from app.classifier import (
+    classify_ticket,
+    ClassificationError,
+    TicketClassification
+)
 
 
 @asynccontextmanager
@@ -162,7 +166,10 @@ def delete_ticket(
 
 
 # POST: Classify an existing ticket using Gemini + LangChain
-@app.post("/tickets/{ticket_id}/classify")
+@app.post(
+    "/tickets/{ticket_id}/classify",
+    response_model=TicketClassification
+)
 def classify_existing_ticket(
     ticket_id: int,
     db: Session = Depends(get_db)

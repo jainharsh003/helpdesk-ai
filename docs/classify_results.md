@@ -2,12 +2,13 @@
 
 ## Overview
 
-This document records the results of testing the Gemini-powered
-ticket classification endpoint using LangChain.
+This document records the evaluation of the Gemini-powered ticket
+classification endpoint built with LangChain.
 
-A total of five sample tickets were tested across IT, HR, and Finance.
+The evaluation includes five representative tickets across IT, HR, and
+Finance, plus a live API check for a ticket outside those categories.
 
-## Classification Results
+## Five-Ticket Evaluation
 
 | Ticket | Expected Category | Actual Category | Priority | Assessment |
 |---|---|---|---|---|
@@ -19,40 +20,68 @@ A total of five sample tickets were tested across IT, HR, and Finance.
 
 ## Detailed Observations
 
-1. Office Wi-Fi failure:
-   Correctly classified as IT. High priority is reasonable because
-   the employee cannot connect to the office network.
+1. **Office Wi-Fi failure:** Correctly classified as IT. High priority is
+   reasonable because the employee cannot connect to the office network.
+2. **Leave balance correction:** Correctly classified as HR. Low priority
+   is reasonable for an administrative leave balance correction.
+3. **Travel reimbursement:** Correctly classified as Finance. Medium
+   priority is reasonable because an approved reimbursement has been delayed.
+4. **Production application unavailable:** Correctly classified as IT.
+   High priority is appropriate because production access is unavailable
+   and business operations are blocked.
+5. **Meal expense policy:** Correctly classified as Finance. Low priority
+   is appropriate because this is a general policy question.
 
-2. Leave balance correction:
-   Correctly classified as HR. Low priority is reasonable for an
-   administrative leave balance correction.
+## Out-of-Scope Category Verification
 
-3. Travel reimbursement:
-   Correctly classified as Finance. Medium priority is reasonable
-   because an approved reimbursement has been delayed.
+A cafeteria request asking for more vegetarian food options was submitted
+to the live endpoint:
 
-4. Production application unavailable:
-   Correctly classified as IT. High priority is appropriate because
-   production access is unavailable and business operations are blocked.
+`POST /tickets/9/classify`
 
-5. Meal expense policy:
-   Correctly classified as Finance. Low priority is appropriate
-   because this is a general policy question.
+The API returned HTTP 200 with the following response:
+
+```json
+{
+  "category": "other",
+  "priority": "Low",
+  "summary": "Request to add more vegetarian food options to the office cafeteria menu."
+}
+```
+
+This confirms that a ticket outside IT, HR, and Finance can be classified
+under the additional Other category. The response shown above preserves
+the exact category casing returned by the running API.
+
+## API and Automated Test Verification
+
+- Classification endpoint: `POST /tickets/{ticket_id}/classify`
+- Live API verification: HTTP 200
+- Swagger documentation: The endpoint displays a successful
+  `application/json` response and its response schema.
+- Automated test command: `pytest -v`
+- Automated test result: **16 passed**
+
+The automated tests cover ticket operations, successful classification,
+missing tickets, classification errors, retry behavior for invalid output
+and rate limits, and failure after retries.
 
 ## Summary
 
-- Total tickets tested: 5
-- Correct category classifications: 5
-- Category accuracy: 100%
-- Sensible priority assessments: 5
-- Sensible summaries: 5
-- Successful API responses: 5
+- Sample evaluation tickets: 5
+- Correct category classifications in the sample evaluation: 5
+- Category accuracy in the sample evaluation: 100%
+- Additional out-of-scope ticket check: Successful (`other`)
+- Automated tests: 16 passed
+- Live classification endpoint check: HTTP 200
 
-All five classifications produced valid structured responses
-with category, priority, and summary fields.
+All five sample evaluations produced the expected categories. The
+additional live check also returned a structured classification for a
+ticket outside the three original categories.
 
 ## Limitations
 
-- Testing was performed on five sample tickets only.
+- The five-ticket evaluation is a small sample and does not establish
+  performance on a broad real-world dataset.
 - Priority assessments involve judgment and may vary by business context.
-- More diverse real-world tickets are needed for broader evaluation.
+- More diverse real-world tickets are needed for a broader evaluation.
