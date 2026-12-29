@@ -7,9 +7,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+
 from app.database import Base, get_db
 from app import models
 from app.main import app
+from app.classifier import (
+    TicketClassification,
+    ClassificationError,
+    classify_ticket
+)
 
 
 # Load environment variables
@@ -251,3 +259,176 @@ def test_filter_tickets_by_status():
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["status"] == "open"
+
+
+# Test 11: Successfully classify an existing ticket
+def test_classify_ticket_success(monkeypatch):
+    create_response = client.post(
+        "/tickets",
+        json={
+            "title": "Wi-Fi issue",
+            "description": "Unable to connect to office Wi-Fi",
+            "status": "open"
+        }
+    )
+
+    ticket_id = create_response.json()["id"]
+
+    expected_result = TicketClassification(
+        category="IT",
+        priority="High",
+        summary="Employee cannot connect to office Wi-Fi."
+    )
+
+    def mock_classify_ticket(title, description):
+        return expected_result
+
+    monkeypatch.setattr(
+        "app.main.classify_ticket",
+        mock_classify_ticket
+    )
+
+    response = client.post(
+        f"/tickets/{ticket_id}/classify"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == expected_result.model_dump()
+
+
+# Test 12: Classify a missing ticket
+def test_classify_missing_ticket(monkeypatch):
+    def mock_classify_ticket(title, description):
+        raise AssertionError("Classifier should not be called")
+
+    monkeypatch.setattr(
+        "app.main.classify_ticket",
+        mock_classify_ticket
+    )
+
+    response = client.post("/tickets/999/classify")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Ticket not found"
+
+
+# Test 13: Handle classification failure
+def test_classification_error(monkeypatch):
+    create_response = client.post(
+        "/tickets",
+        json={
+            "title": "Email issue",
+            "description": "Unable to access email",
+            "status": "open"
+        }
+    )
+
+    ticket_id = create_response.json()["id"]
+
+    def mock_classify_ticket(title, description):
+        raise ClassificationError("Gemini classification failed.")
+
+    monkeypatch.setattr(
+        "app.main.classify_ticket",
+        mock_classify_ticket
+    )
+
+    response = client.post(
+        f"/tickets/{ticket_id}/classify"
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Gemini classification failed."
+
+
+# Test 14: Retry when Gemini returns invalid JSON
+def test_classifier_retries_invalid_output(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    responses = [
+        "This is not valid JSON",
+        '{"category": "IT", "priority": "High", "summary": "Wi-Fi failure."}'
+    ]
+
+    calls = {"count": 0}
+
+    def fake_invoke(prompt_value):
+        response = responses[calls["count"]]
+        calls["count"] += 1
+
+        return AIMessage(content=response)
+
+    monkeypatch.setattr(
+        "app.classifier.ChatGoogleGenerativeAI",
+        lambda **kwargs: RunnableLambda(fake_invoke)
+    )
+
+    result = classify_ticket(
+        "Wi-Fi issue",
+        "Cannot connect to Wi-Fi"
+    )
+
+    assert result.category == "IT"
+    assert result.priority == "High"
+    assert calls["count"] == 2
+
+
+# Test 15: Retry when Gemini returns a rate-limit error
+def test_classifier_retries_rate_limit(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    calls = {"count": 0}
+
+    class RateLimitError(Exception):
+        status_code = 429
+
+    def fake_invoke(prompt_value):
+        calls["count"] += 1
+
+        if calls["count"] == 1:
+            raise RateLimitError("Rate limit exceeded")
+
+        return AIMessage(
+            content='{"category": "HR", "priority": "Low", "summary": "Leave request."}'
+        )
+
+    monkeypatch.setattr(
+        "app.classifier.ChatGoogleGenerativeAI",
+        lambda **kwargs: RunnableLambda(fake_invoke)
+    )
+
+    result = classify_ticket(
+        "Leave request",
+        "Need leave approval"
+    )
+
+    assert result.category == "HR"
+    assert calls["count"] == 2
+
+
+# Test 16: Return a clear error after retry also fails
+def test_classifier_fails_after_retry(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    calls = {"count": 0}
+
+    def fake_invoke(prompt_value):
+        calls["count"] += 1
+
+        return AIMessage(content="Invalid JSON response")
+
+    monkeypatch.setattr(
+        "app.classifier.ChatGoogleGenerativeAI",
+        lambda **kwargs: RunnableLambda(fake_invoke)
+    )
+
+    with pytest.raises(
+        ClassificationError,
+        match="failed after one retry"
+    ):
+        classify_ticket(
+            "Wi-Fi issue",
+            "Cannot connect"
+        )
+
+    assert calls["count"] == 2

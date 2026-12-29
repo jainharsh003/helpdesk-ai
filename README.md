@@ -6,12 +6,13 @@ Helpdesk AI is a Python-based project that demonstrates the development of an AI
 
 The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, and automated testing.
+The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, and automated testing.
 
 ## Tech Stack
 
 - **Language:** Python
 - **LLM:** Google Gemini
+- **LLM Framework:** LangChain
 - **API Framework:** FastAPI
 - **Database:** PostgreSQL
 - **ORM:** SQLAlchemy
@@ -27,9 +28,16 @@ helpdesk-ai/
 │
 ├── app/
 │   ├── __init__.py
+│   ├── classifier.py
 │   ├── database.py
 │   ├── models.py
 │   └── main.py
+│
+├── docs/
+│   └── classify_results.md
+│
+├── prompts/
+│   └── classify.txt
 │
 ├── tests/
 │   ├── __init__.py
@@ -239,6 +247,78 @@ The `tickets` table contains the following columns:
 GET /tickets?status=open
 ```
 
+## Day 5: LLM Integration with LangChain
+
+Integrated Google's Gemini model with LangChain to automatically classify existing helpdesk tickets.
+
+The classification endpoint retrieves a ticket from PostgreSQL, sends its title and description to Gemini, and returns a structured classification result.
+
+### Features
+
+- Integrated Gemini using `langchain-google-genai`.
+- Used LangChain `PromptTemplate` for prompt management.
+- Created a dedicated classification prompt in `prompts/classify.txt`.
+- Used Pydantic models to define and validate structured output.
+- Used `PydanticOutputParser` to parse and validate Gemini responses.
+- Implemented automatic retry once for invalid structured output and rate-limit errors.
+- Added clear error handling when classification cannot be completed.
+- Added automated tests using mocked LLM responses.
+
+### Classification Categories
+
+| Field | Allowed Values | Description |
+|---|---|---|
+| `category` | IT, HR, Finance | Identifies the type of support request |
+| `priority` | Low, Medium, High | Indicates the urgency of the ticket |
+| `summary` | String | Provides a concise one-line ticket summary |
+
+### Updated API Endpoint
+
+| Method | Endpoint | Description | Status Code |
+|---|---|---|---|
+| POST | `/tickets/{ticket_id}/classify` | Classify an existing ticket using Gemini | 200 / 404 / 503 |
+
+### Example API Request
+
+```http
+POST /tickets/1/classify
+```
+
+No request body is required. The endpoint uses the existing ticket ID to retrieve its title and description from PostgreSQL.
+
+### Example Response
+
+```json
+{
+    "category": "IT",
+    "priority": "High",
+    "summary": "User is unable to connect to the office Wi-Fi network."
+}
+```
+
+### Classification Error Handling
+
+- **404 Not Found:** Returned when the requested ticket does not exist.
+- **503 Service Unavailable:** Returned when Gemini classification fails, including after the permitted retry.
+- **Retry mechanism:** The classifier retries once when the response contains invalid structured output or a rate-limit error.
+- **API key handling:** The Gemini API key is loaded from the environment and is not hardcoded.
+
+### Classification Evaluation
+
+Five sample tickets covering IT, HR, and Finance were tested.
+
+| Metric | Result |
+|---|---|
+| Total tickets tested | 5 |
+| Correct category classifications | 5 |
+| Category accuracy on sample | 100% |
+| Sensible priority assessments | 5 |
+| Sensible summaries | 5 |
+
+Detailed test results and observations are available in `docs/classify_results.md`.
+
+*Note: The evaluation uses five sample tickets and does not represent guaranteed accuracy on real-world tickets.*
+
 ## Running the Application
 
 Start the FastAPI development server:
@@ -256,17 +336,13 @@ The API will be available at:
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
 
+Use Swagger UI to create tickets, retrieve ticket IDs, and test the classification endpoint.
+
 ## Running Automated Tests
 
 Ensure PostgreSQL is running and the `helpdesk_test` database exists.
 
 Run the test suite:
-
-```bash
-pytest -v
-```
-
-Alternatively:
 
 ```bash
 python -m pytest -v
@@ -285,6 +361,20 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Updating ticket status.
 - Handling updates for non-existent tickets.
 - Filtering tickets by status.
+- Successful ticket classification.
+- Classification of non-existent tickets.
+- Classification error handling.
+- Retry after invalid LLM output.
+- Retry after rate-limit errors.
+- Clear error handling when retries fail.
+
+### Latest Test Result
+
+The Day 5 test suite currently contains 16 tests.
+
+```text
+16 passed in 10.33s
+```
 
 ## Error Handling
 
@@ -297,6 +387,7 @@ The API uses appropriate HTTP status codes:
 | 204 | Resource deleted |
 | 404 | Ticket not found |
 | 422 | Request validation error |
+| 503 | Classification service unavailable |
 
 ## Development Workflow
 

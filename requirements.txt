@@ -6,3 +6,5 @@ pytest
 httpx
 sqlalchemy
 psycopg2-binary
+langchain
+langchain-google-genai
