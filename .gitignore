@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Day 6 - RAG
+.venv312/
+chroma_db/

@@ -8,3 +8,9 @@ sqlalchemy
 psycopg2-binary
 langchain
 langchain-google-genai
+
+# Day 6 - RAG and document ingestion
+chromadb
+sentence-transformers
+langchain-chroma
+langchain-text-splitters
