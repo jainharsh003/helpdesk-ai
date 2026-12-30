@@ -20,6 +20,9 @@ The project covers LLM integration, prompt engineering, REST API development, da
 - **Environment Management:** python-dotenv
 - **Testing:** Pytest, HTTPX
 - **Database Driver:** psycopg2-binary
+- **Vector Database:** ChromaDB
+- **Embedding Model:** `sentence-transformers/all-MiniLM-L6-v2`
+- **Document Splitting:** LangChain Text Splitters
 
 ## Project Structure
 
@@ -34,20 +37,31 @@ helpdesk-ai/
 │   └── main.py
 │
 ├── docs/
-│   └── classify_results.md
+│   ├── classify_results.md
+│   └── knowledge/
+│       ├── expense_policy.md
+│       ├── faq.md
+│       ├── it_help_guide.md
+│       ├── leave_policy.md
+│       └── onboarding_guide.md
 │
 ├── prompts/
 │   └── classify.txt
 │
 ├── tests/
 │   ├── __init__.py
-│   └── test_tickets.py
+│   ├── test_tickets.py
+│   └── test_ingest.py
 │
 ├── .env                  # Environment variables (not committed)
 ├── .gitignore
+├── ingest.py             # RAG document ingestion pipeline
 ├── llm_hello.py
 ├── requirements.txt
 └── README.md
+
+# Generated locally and excluded from Git:
+# chroma_db/
 ```
 
 ## Installation and Setup
@@ -319,6 +333,84 @@ Detailed test results and observations are available in `docs/classify_results.m
 
 *Note: The evaluation uses five sample tickets and does not represent guaranteed accuracy on real-world tickets.*
 
+## Day 6: RAG Part 1 – Document Ingestion
+
+Added the foundation for Retrieval-Augmented Generation (RAG) by loading helpdesk knowledge documents, splitting them into smaller chunks, generating vector embeddings, and storing them in a persistent ChromaDB collection.
+
+### Knowledge Documents
+
+The `docs/knowledge/` directory contains five sample Markdown documents:
+
+- `faq.md` – Frequently asked helpdesk questions.
+- `leave_policy.md` – Example leave-policy information.
+- `it_help_guide.md` – Common IT troubleshooting instructions.
+- `expense_policy.md` – Example travel and expense guidance.
+- `onboarding_guide.md` – New-employee onboarding information.
+
+**Note:** The leave and expense policy documents are illustrative project data for demonstrating retrieval. They must not be treated as actual employer policies.
+
+### Ingestion Pipeline
+
+The root-level `ingest.py` script:
+
+1. Loads Markdown documents from `docs/knowledge/`.
+2. Splits documents using LangChain's `RecursiveCharacterTextSplitter`.
+3. Uses a chunk size of approximately 500 characters and an overlap of 50 characters.
+4. Generates embeddings using `sentence-transformers/all-MiniLM-L6-v2`.
+5. Stores document chunks in the persistent ChromaDB collection `helpdesk_knowledge`.
+6. Stores source filename and chunk index as metadata.
+7. Uses deterministic document IDs and rebuilds the collection on each run to prevent duplicate chunks.
+
+### Embeddings, Chunking, and Storage
+
+- **Embeddings** convert text into numerical vectors that represent semantic meaning, allowing similarity search to find relevant passages even when query wording differs.
+- **Chunking** breaks longer documents into focused passages rather than retrieving an entire document.
+- **50-character overlap** helps preserve context when relevant text crosses a chunk boundary.
+- **ChromaDB** stores the vectors and metadata and supports similarity search.
+
+The embedding model runs locally after its initial model download. No Gemini API key is required to run the Day 6 ingestion script.
+
+### Run the Ingestion Script
+
+Activate your virtual environment and install the project dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Run the ingestion pipeline:
+
+```bash
+python ingest.py
+```
+
+The script creates the local `chroma_db/` directory and stores the embedded chunks in the `helpdesk_knowledge` collection.
+
+### Sample Retrieval Queries
+
+The script runs similarity searches for sample questions such as:
+
+- `how many leave days`
+- `reset my password`
+- `claim travel expenses`
+
+For each query, it prints matching chunk content and the source filename.
+
+### Duplicate-Safety Verification
+
+Run the script more than once:
+
+```bash
+python ingest.py
+python ingest.py
+```
+
+The collection is cleared and rebuilt using deterministic IDs, so repeated runs do not increase the stored chunk count with duplicates. This approach is suitable for the current small demonstration dataset; it rebuilds and re-embeds all documents on each run.
+
+### Generated Data
+
+The ChromaDB persistence directory is `chroma_db/`. It is generated locally and excluded from Git through `.gitignore`. It does not need to be committed; running `python ingest.py` recreates it.
+
 ## Running the Application
 
 Start the FastAPI development server:
@@ -370,11 +462,13 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 
 ### Latest Test Result
 
-The Day 5 test suite currently contains 16 tests.
+The current project test suite contains 19 tests, including the Day 6 ingestion tests.
 
 ```text
-16 passed in 10.33s
+19 passed
 ```
+
+Run the test command locally to verify the result in your environment.
 
 ## Error Handling
 
