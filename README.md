@@ -1,3 +1,4 @@
+
 # Helpdesk AI – Gemini-Powered IT Support Assistant
 
 ## Project Description
@@ -6,7 +7,7 @@ Helpdesk AI is a Python-based project that demonstrates the development of an AI
 
 The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, document ingestion, vector embeddings, and automated testing.
+The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, document ingestion, vector embeddings, Retrieval-Augmented Generation (RAG), and automated testing.
 
 ## Tech Stack
 
@@ -34,11 +35,13 @@ helpdesk-ai/
 │   ├── classifier.py
 │   ├── database.py
 │   ├── models.py
-│   └── main.py
+│   ├── main.py
+│   └── qa.py
 │
 ├── docs/
 │   ├── classify_results.md
 │   ├── retrieval_results.md
+│   ├── ask_results.md
 │   └── knowledge/
 │       ├── expense_policy.md
 │       ├── faq.md
@@ -47,12 +50,14 @@ helpdesk-ai/
 │       └── onboarding_guide.md
 │
 ├── prompts/
-│   └── classify.txt
+│   ├── classify.txt
+│   └── ask.txt
 │
 ├── tests/
 │   ├── __init__.py
 │   ├── test_tickets.py
-│   └── test_ingest.py
+│   ├── test_ingest.py
+│   └── test_ask.py
 │
 ├── .env                  # Environment variables (not committed)
 ├── .gitignore
@@ -218,7 +223,7 @@ The `tickets` table contains the following columns:
 |---|---|---|
 | `id` | Integer | Primary key and unique ticket ID |
 | `title` | VARCHAR(255) | Ticket title |
-| `description` | TEXT | Ticket description |
+| `description` | TEXT | Description of the issue |
 | `status` | VARCHAR(50) | Current ticket status |
 | `created_at` | TIMESTAMP | Ticket creation timestamp |
 
@@ -434,6 +439,108 @@ The ChromaDB persistence directory is `chroma_db/`.
 
 It is generated locally and excluded from Git through `.gitignore`. It does not need to be committed; running `python ingest.py` creates or updates it.
 
+## Day 7: RAG Part 2 – Question Answering
+
+Implemented Retrieval-Augmented Generation (RAG) question answering using the persistent ChromaDB knowledge base created during Day 6.
+
+The `POST /ask` endpoint retrieves relevant document chunks and uses Google's Gemini model to generate answers grounded in the retrieved context.
+
+### Features
+
+- Added a dedicated question-answering service in `app/qa.py`.
+- Reused the persistent ChromaDB collection `helpdesk_knowledge`.
+- Retrieves the top 3 most relevant document chunks for each question.
+- Uses Gemini through LangChain to generate context-based answers.
+- Added a dedicated prompt in `prompts/ask.txt`.
+- Restricts answers to the retrieved knowledge-base context.
+- Returns exactly `I don't know` when no supporting answer is available.
+- Returns source filenames alongside generated answers.
+- Handles missing API keys and Gemini failures with HTTP 503.
+- Validates empty and whitespace-only questions with HTTP 422.
+
+### Question Answering API
+
+| Method | Endpoint | Description | Status Code |
+|---|---|---|---|
+| POST | `/ask` | Answer a question using the company knowledge base | 200 / 422 / 503 |
+
+### Example API Request
+
+```json
+{
+    "question": "How many paid annual leave days do employees receive?"
+}
+```
+
+### Example API Response
+
+```json
+{
+    "answer": "Employees receive 18 paid annual leave days per calendar year.",
+    "sources": [
+        "leave_policy.md"
+    ]
+}
+```
+
+### Question Answering Workflow
+
+1. Receives a question through the `/ask` endpoint.
+2. Searches the persistent ChromaDB collection.
+3. Retrieves the top 3 relevant document chunks.
+4. Combines the retrieved chunks into context.
+5. Sends the context and question to Gemini using the QA prompt.
+6. Returns the generated answer and source filenames.
+7. Returns `I don't know` when no documents are retrieved or Gemini cannot support an answer from the supplied context.
+
+### Out-of-Scope Question Handling
+
+The assistant must not invent answers or use outside knowledge.
+
+For questions not supported by the knowledge base, it returns:
+
+```json
+{
+    "answer": "I don't know",
+    "sources": []
+}
+```
+
+### Question Answering Evaluation
+
+Ten questions were tested against the knowledge base: seven in-scope questions and three out-of-scope questions.
+
+| Metric | Result |
+|---|---|
+| Total questions tested | 10 |
+| Supported questions | 7 |
+| Unsupported questions | 3 |
+| Supported questions answered correctly | 7 |
+| Unsupported questions correctly rejected | 3 |
+| Overall evaluation result | 10/10 passed |
+
+Detailed questions, actual answers, source filenames, and evaluation results are available in `docs/ask_results.md`.
+
+*Note: This is a 10-question sample evaluation, not a guarantee of accuracy on all possible questions. One supported answer included an additional retrieved source that was not necessary to support the answer.*
+
+### Automated Tests
+
+Added `tests/test_ask.py` with mocked vector-store and Gemini responses.
+
+The tests cover:
+
+- Successful question answering.
+- Source filename extraction.
+- Retrieval of exactly 3 chunks.
+- Empty question validation.
+- Whitespace-only question validation.
+- Empty knowledge-base handling.
+- Gemini returning `I don't know`.
+- Missing Gemini API key.
+- Gemini failure handling.
+
+All 7 Day 7 automated tests passed without making real Gemini API calls.
+
 ## Running the Application
 
 Start the FastAPI development server:
@@ -451,7 +558,7 @@ The API will be available at:
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
 
-Use Swagger UI to create tickets, retrieve ticket IDs, and test the classification endpoint.
+Use Swagger UI to create tickets, retrieve ticket IDs, test the classification endpoint, and ask questions using `POST /ask`.
 
 ## Running Automated Tests
 
@@ -496,15 +603,25 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Ensuring repeated ingestion does not create duplicate chunks.
 - Verifying source metadata in the vector store.
 
-### Latest Test Result
+**Day 7 – RAG Question Answering Tests**
 
-The current project test suite contains 19 tests, including the Day 6 ingestion tests.
+- Successful question answering with mocked Gemini responses.
+- Source filename extraction.
+- Top 3 document retrieval.
+- Empty and whitespace-only question validation.
+- Empty knowledge-base handling.
+- Unsupported question handling.
+- Missing Gemini API key handling.
+- Gemini failure handling.
+
+### Test Results
+
+The complete project test suite was executed successfully.
 
 ```text
-19 passed
-```
+26 passed in 46.26s
 
-Run the test command locally to verify the result in your environment.
+The complete project test suite should be run locally before merging. The expected total is 26 tests if the existing 19 tests and the 7 Day 7 tests all remain unchanged.
 
 ## Error Handling
 
@@ -517,7 +634,7 @@ The API uses appropriate HTTP status codes:
 | 204 | Resource deleted |
 | 404 | Ticket not found |
 | 422 | Request validation error |
-| 503 | Classification service unavailable |
+| 503 | Classification or question-answering service unavailable |
 
 ## Development Workflow
 

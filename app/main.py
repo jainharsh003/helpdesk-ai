@@ -4,7 +4,7 @@ from typing import Literal
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db, Base, engine
@@ -15,6 +15,7 @@ from app.classifier import (
     TicketClassification
 )
 
+from app.qa import answer_question, AskError
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -55,6 +56,26 @@ class TicketResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+# Request model for RAG question answering
+class AskRequest(BaseModel):
+    question: str
+
+    @field_validator("question")
+    @classmethod
+    def validate_question(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Question cannot be empty.")
+
+        return value
+
+
+# Response model for RAG question answering
+class AskResponse(BaseModel):
+    answer: str
+    sources: list[str]
 
 
 # POST: Create a ticket
@@ -195,6 +216,19 @@ def classify_existing_ticket(
         return result.model_dump()
 
     except ClassificationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error)
+        )
+
+# POST: Answer a question using the company knowledge base
+@app.post("/ask", response_model=AskResponse)
+def ask_question(request: AskRequest):
+    try:
+        result = answer_question(request.question)
+        return result
+
+    except AskError as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(error)
