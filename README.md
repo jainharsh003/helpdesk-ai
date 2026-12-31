@@ -6,7 +6,7 @@ Helpdesk AI is a Python-based project that demonstrates the development of an AI
 
 The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, and automated testing.
+The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, document ingestion, vector embeddings, and automated testing.
 
 ## Tech Stack
 
@@ -38,6 +38,7 @@ helpdesk-ai/
 │
 ├── docs/
 │   ├── classify_results.md
+│   ├── retrieval_results.md
 │   └── knowledge/
 │       ├── expense_policy.md
 │       ├── faq.md
@@ -78,14 +79,16 @@ cd helpdesk-ai
 **Windows (PowerShell):**
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 ```
 
 **macOS / Linux:**
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 ```
+
+Python 3.12 is recommended for compatibility with the Day 6 dependencies.
 
 ### 3. Activate the virtual environment
 
@@ -104,6 +107,7 @@ source .venv/bin/activate
 ### 4. Install dependencies
 
 ```bash
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
@@ -359,12 +363,15 @@ The root-level `ingest.py` script:
 4. Generates embeddings using `sentence-transformers/all-MiniLM-L6-v2`.
 5. Stores document chunks in the persistent ChromaDB collection `helpdesk_knowledge`.
 6. Stores source filename and chunk index as metadata.
-7. Uses deterministic document IDs and rebuilds the collection on each run to prevent duplicate chunks.
+7. Generates deterministic document IDs using the source filename and chunk content.
+8. Synchronizes the collection by adding new chunks and removing outdated chunks.
+9. Preserves existing chunks that have not changed, avoiding unnecessary re-embedding.
 
 ### Embeddings, Chunking, and Storage
 
 - **Embeddings** convert text into numerical vectors that represent semantic meaning, allowing similarity search to find relevant passages even when query wording differs.
 - **Chunking** breaks longer documents into focused passages rather than retrieving an entire document.
+- **500-character chunk size** keeps retrieved passages focused and manageable.
 - **50-character overlap** helps preserve context when relevant text crosses a chunk boundary.
 - **ChromaDB** stores the vectors and metadata and supports similarity search.
 
@@ -396,20 +403,36 @@ The script runs similarity searches for sample questions such as:
 
 For each query, it prints matching chunk content and the source filename.
 
-### Duplicate-Safety Verification
+### Saved Retrieval Results
 
-Run the script more than once:
+The sample search results are also saved to:
 
-```bash
-python ingest.py
-python ingest.py
+```text
+docs/retrieval_results.md
 ```
 
-The collection is cleared and rebuilt using deterministic IDs, so repeated runs do not increase the stored chunk count with duplicates. This approach is suitable for the current small demonstration dataset; it rebuilds and re-embeds all documents on each run.
+This report contains the sample queries, matching document sources, chunk indexes, and retrieved content.
+
+The report makes it possible to review and verify the retrieval results without running the script again.
+
+### Incremental Synchronization and Duplicate Safety
+
+The ingestion pipeline uses deterministic IDs to identify document chunks.
+
+When `python ingest.py` runs:
+
+- New chunks are added to ChromaDB.
+- Existing unchanged chunks are preserved.
+- Outdated chunks are removed when their source documents change.
+- Repeated ingestion does not create duplicate chunks.
+
+This incremental synchronization avoids clearing and rebuilding the entire collection on every run.
 
 ### Generated Data
 
-The ChromaDB persistence directory is `chroma_db/`. It is generated locally and excluded from Git through `.gitignore`. It does not need to be committed; running `python ingest.py` recreates it.
+The ChromaDB persistence directory is `chroma_db/`.
+
+It is generated locally and excluded from Git through `.gitignore`. It does not need to be committed; running `python ingest.py` creates or updates it.
 
 ## Running the Application
 
@@ -444,6 +467,8 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 
 ### Test Coverage
 
+**Ticket API Tests**
+
 - Ticket creation.
 - Retrieving all tickets.
 - Retrieving a ticket by ID.
@@ -453,12 +478,23 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Updating ticket status.
 - Handling updates for non-existent tickets.
 - Filtering tickets by status.
+
+**LLM Classification Tests**
+
 - Successful ticket classification.
 - Classification of non-existent tickets.
 - Classification error handling.
 - Retry after invalid LLM output.
 - Retry after rate-limit errors.
 - Clear error handling when retries fail.
+
+**Day 6 – RAG Ingestion Tests**
+
+- Loading knowledge documents and validating source metadata.
+- Splitting documents into chunks within the configured chunk size.
+- Verifying chunk metadata and chunk indexes.
+- Ensuring repeated ingestion does not create duplicate chunks.
+- Verifying source metadata in the vector store.
 
 ### Latest Test Result
 
