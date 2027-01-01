@@ -1,4 +1,3 @@
-
 # Helpdesk AI – Gemini-Powered IT Support Assistant
 
 ## Project Description
@@ -7,13 +6,14 @@ Helpdesk AI is a Python-based project that demonstrates the development of an AI
 
 The project uses Google's Gemini API to answer IT helpdesk-related queries. It also provides a FastAPI-based ticket management system backed by PostgreSQL for persistent storage.
 
-The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, document ingestion, vector embeddings, Retrieval-Augmented Generation (RAG), and automated testing.
+The project covers LLM integration, prompt engineering, REST API development, database integration, input validation, error handling, structured LLM output, document ingestion, vector embeddings, Retrieval-Augmented Generation (RAG), agent workflows, conditional routing, and automated testing.
 
 ## Tech Stack
 
 - **Language:** Python
 - **LLM:** Google Gemini
 - **LLM Framework:** LangChain
+- **Agent Workflow Framework:** LangGraph
 - **API Framework:** FastAPI
 - **Database:** PostgreSQL
 - **ORM:** SQLAlchemy
@@ -24,6 +24,7 @@ The project covers LLM integration, prompt engineering, REST API development, da
 - **Vector Database:** ChromaDB
 - **Embedding Model:** `sentence-transformers/all-MiniLM-L6-v2`
 - **Document Splitting:** LangChain Text Splitters
+- **Graph Visualization:** Grandalf
 
 ## Project Structure
 
@@ -34,6 +35,7 @@ helpdesk-ai/
 │   ├── __init__.py
 │   ├── classifier.py
 │   ├── database.py
+│   ├── graph.py
 │   ├── models.py
 │   ├── main.py
 │   └── qa.py
@@ -42,6 +44,9 @@ helpdesk-ai/
 │   ├── classify_results.md
 │   ├── retrieval_results.md
 │   ├── ask_results.md
+│   ├── graph_workflow.md
+│   ├── graph_results.md
+│   │
 │   └── knowledge/
 │       ├── expense_policy.md
 │       ├── faq.md
@@ -57,7 +62,8 @@ helpdesk-ai/
 │   ├── __init__.py
 │   ├── test_tickets.py
 │   ├── test_ingest.py
-│   └── test_ask.py
+│   ├── test_ask.py
+│   └── test_graph.py
 │
 ├── .env                  # Environment variables (not committed)
 ├── .gitignore
@@ -72,14 +78,14 @@ helpdesk-ai/
 
 ## Installation and Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/jainharsh003/helpdesk-ai.git
 cd helpdesk-ai
 ```
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
 
 **Windows (PowerShell):**
 
@@ -93,9 +99,9 @@ py -3.12 -m venv .venv
 python3.12 -m venv .venv
 ```
 
-Python 3.12 is recommended for compatibility with the Day 6 dependencies.
+Python 3.12 is recommended for compatibility with the project dependencies.
 
-### 3. Activate the virtual environment
+### 3. Activate the Virtual Environment
 
 **Windows (PowerShell):**
 
@@ -109,7 +115,7 @@ Python 3.12 is recommended for compatibility with the Day 6 dependencies.
 source .venv/bin/activate
 ```
 
-### 4. Install dependencies
+### 4. Install Dependencies
 
 ```bash
 python -m pip install --upgrade pip
@@ -153,6 +159,10 @@ Replace the placeholder values with your own Gemini API key and PostgreSQL crede
 
 **Important:** Never commit your `.env` file or expose database credentials and API keys.
 
+---
+
+# Development Progress
+
 ## Day 1: Gemini-Powered Helpdesk Assistant
 
 Implemented a command-line application using Google's Gemini API.
@@ -167,7 +177,7 @@ Implemented a command-line application using Google's Gemini API.
 - Retry mechanism for temporary API failures.
 - Basic exception handling.
 
-### Run the application
+### Run the Application
 
 ```bash
 python llm_hello.py "How can I reset my company password?" --temperature 0
@@ -246,7 +256,7 @@ The `tickets` table contains the following columns:
 
 ### Example API Requests
 
-**Create a ticket**
+**Create a Ticket**
 
 ```json
 {
@@ -256,7 +266,7 @@ The `tickets` table contains the following columns:
 }
 ```
 
-**Update ticket status**
+**Update Ticket Status**
 
 ```json
 {
@@ -264,7 +274,7 @@ The `tickets` table contains the following columns:
 }
 ```
 
-**Filter tickets**
+**Filter Tickets**
 
 ```http
 GET /tickets?status=open
@@ -323,8 +333,8 @@ No request body is required. The endpoint uses the existing ticket ID to retriev
 
 - **404 Not Found:** Returned when the requested ticket does not exist.
 - **503 Service Unavailable:** Returned when Gemini classification fails, including after the permitted retry.
-- **Retry mechanism:** The classifier retries once when the response contains invalid structured output or a rate-limit error.
-- **API key handling:** The Gemini API key is loaded from the environment and is not hardcoded.
+- **Retry Mechanism:** The classifier retries once when the response contains invalid structured output or a rate-limit error.
+- **API Key Handling:** The Gemini API key is loaded from the environment and is not hardcoded.
 
 ### Classification Evaluation
 
@@ -541,6 +551,141 @@ The tests cover:
 
 All 7 Day 7 automated tests passed without making real Gemini API calls.
 
+## Day 8: Agent Workflow with LangGraph
+
+Implemented an agent workflow using LangGraph to classify incoming helpdesk messages and route them to the appropriate processing path.
+
+The workflow integrates Gemini for message classification, reuses the existing Day 7 RAG pipeline for answering questions, and creates support tickets in PostgreSQL when users report issues.
+
+### Features
+
+- Integrated LangGraph using `StateGraph`.
+- Defined a shared workflow state using Python `TypedDict`.
+- Implemented three workflow nodes: `classify`, `answer_from_docs`, and `create_ticket`.
+- Used Gemini to classify incoming messages as `question` or `issue`.
+- Implemented conditional routing based on the classification result.
+- Reused the existing Day 7 RAG implementation for question answering.
+- Integrated PostgreSQL ticket creation for reported issues.
+- Added database session handling, commit, rollback, and cleanup.
+- Added automated tests for both workflow paths using mocked classification and database operations.
+
+### Workflow Architecture
+
+The workflow consists of three nodes connected through conditional edges.
+
+```text
+                    START
+                      |
+                      v
+                  classify
+                      |
+              Conditional Routing
+                 /          \
+                /            \
+         question              issue
+             |                   |
+             v                   v
+      answer_from_docs      create_ticket
+             |                   |
+             v                   v
+            END                 END
+```
+
+### Workflow State
+
+The `HelpdeskState` TypedDict maintains the information shared between workflow nodes.
+
+| Field | Data Type | Description |
+|---|---|---|
+| `question` | String | Original user message |
+| `category` | String | Classification result (`question` or `issue`) |
+| `answer` | String | Answer generated using the RAG pipeline |
+| `ticket_id` | Integer or None | ID of the created support ticket |
+
+### Workflow Nodes
+
+| Node | Responsibility |
+|---|---|
+| `classify` | Classifies the incoming message using Gemini |
+| `answer_from_docs` | Retrieves relevant knowledge and generates an answer using the Day 7 RAG pipeline |
+| `create_ticket` | Creates a new support ticket in PostgreSQL |
+
+### Conditional Routing
+
+The workflow starts with the `classify` node and routes messages based on their category.
+
+- **Question:** `classify` → `answer_from_docs` → END
+- **Issue:** `classify` → `create_ticket` → END
+
+The workflow uses a conditional edge to select the appropriate node.
+
+### Workflow Execution
+
+The compiled LangGraph workflow is invoked using an initial state:
+
+```python
+from app.graph import helpdesk_graph
+
+result = helpdesk_graph.invoke({
+    "question": "How do I reset my company password?",
+    "category": "",
+    "answer": "",
+    "ticket_id": None
+})
+
+print("Category:", result["category"])
+print("Answer:", result["answer"])
+print("Ticket ID:", result["ticket_id"])
+```
+
+### Workflow Evaluation
+
+Three real messages were tested using the Gemini-powered workflow.
+
+| Test Case | Input | Classification | Result |
+|---|---|---|---|
+| 1 | Password reset process | question | RAG answer returned |
+| 2 | Company VPN troubleshooting | question | RAG answer returned |
+| 3 | Laptop Wi-Fi connectivity issue | issue | PostgreSQL ticket created |
+
+### Ticket Verification
+
+The issue workflow successfully created a ticket in PostgreSQL.
+
+| Field | Result |
+|---|---|
+| Ticket ID | 10 |
+| Title | Laptop Wi-Fi connectivity issue |
+| Status | open |
+| Database verification | Successful |
+
+The generated ticket was independently retrieved from PostgreSQL to verify that it was persisted successfully.
+
+### Automated Tests
+
+Added `tests/test_graph.py` to verify both workflow paths.
+
+The tests cover:
+
+- Question classification and routing to the RAG node.
+- Returning the generated answer.
+- Ensuring no ticket is created for questions.
+- Issue classification and routing to the ticket creation node.
+- Verifying ticket title, description, and status.
+- Ensuring the database session is closed.
+- Ensuring the RAG node is not executed for issues.
+
+Both workflow tests passed using mocked classification and database operations without requiring real Gemini API calls or database inserts.
+
+### Workflow Documentation
+
+Detailed architecture and execution results are available in:
+
+- `docs/graph_workflow.md`
+- `docs/graph_results.md`
+
+---
+
 ## Running the Application
 
 Start the FastAPI development server:
@@ -555,10 +700,33 @@ The API will be available at:
 
 ### API Documentation
 
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **ReDoc:** `http://127.0.0.1:8000/redoc`
 
 Use Swagger UI to create tickets, retrieve ticket IDs, test the classification endpoint, and ask questions using `POST /ask`.
+
+**Note:** The LangGraph workflow is currently invoked separately through `app.graph`. It is not exposed as a FastAPI endpoint.
+
+## Running the LangGraph Workflow
+
+The LangGraph workflow can be executed directly from Python.
+
+```python
+from app.graph import helpdesk_graph
+
+result = helpdesk_graph.invoke({
+    "question": "My laptop is not connecting to Wi-Fi.",
+    "category": "",
+    "answer": "",
+    "ticket_id": None
+})
+
+print("Category:", result["category"])
+print("Answer:", result["answer"])
+print("Ticket ID:", result["ticket_id"])
+```
+
+**Important:** Running an issue message through the workflow creates a real ticket in the configured PostgreSQL application database.
 
 ## Running Automated Tests
 
@@ -570,11 +738,11 @@ Run the test suite:
 python -m pytest -v
 ```
 
-Tests use the separate `helpdesk_test` database to avoid modifying application data.
+Tests use the separate `helpdesk_test` database to avoid modifying application data. Gemini responses and workflow classification are mocked in the relevant automated tests.
 
 ### Test Coverage
 
-**Ticket API Tests**
+#### Ticket API Tests
 
 - Ticket creation.
 - Retrieving all tickets.
@@ -586,7 +754,7 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Handling updates for non-existent tickets.
 - Filtering tickets by status.
 
-**LLM Classification Tests**
+#### LLM Classification Tests
 
 - Successful ticket classification.
 - Classification of non-existent tickets.
@@ -595,7 +763,7 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Retry after rate-limit errors.
 - Clear error handling when retries fail.
 
-**Day 6 – RAG Ingestion Tests**
+#### Day 6 – RAG Ingestion Tests
 
 - Loading knowledge documents and validating source metadata.
 - Splitting documents into chunks within the configured chunk size.
@@ -603,7 +771,7 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Ensuring repeated ingestion does not create duplicate chunks.
 - Verifying source metadata in the vector store.
 
-**Day 7 – RAG Question Answering Tests**
+#### Day 7 – RAG Question Answering Tests
 
 - Successful question answering with mocked Gemini responses.
 - Source filename extraction.
@@ -614,14 +782,24 @@ Tests use the separate `helpdesk_test` database to avoid modifying application d
 - Missing Gemini API key handling.
 - Gemini failure handling.
 
+#### Day 8 – LangGraph Workflow Tests
+
+- Question classification and conditional routing.
+- RAG execution for questions.
+- Issue classification and conditional routing.
+- PostgreSQL ticket creation logic using a mocked database session.
+- Ticket ID propagation through workflow state.
+- Ensuring the RAG node is not executed for issues.
+
 ### Test Results
 
 The complete project test suite was executed successfully.
 
 ```text
-26 passed in 46.26s
+28 passed in 63.59s
+```
 
-The complete project test suite should be run locally before merging. The expected total is 26 tests if the existing 19 tests and the 7 Day 7 tests all remain unchanged.
+The test suite includes the existing API, classification, ingestion, and RAG tests, along with the two new LangGraph workflow tests.
 
 ## Error Handling
 

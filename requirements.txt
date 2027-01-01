@@ -14,3 +14,7 @@ chromadb
 sentence-transformers
 langchain-chroma
 langchain-text-splitters
+
+# Day 8 - LangGraph agent workflow
+langgraph==1.3.6
+grandalf
